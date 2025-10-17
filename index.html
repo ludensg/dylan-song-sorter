@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Bob Dylan Song Sorter</title>
+  <style>
+    :root{
+      --bg:#0b0e12;--panel:#121720;--panel-2:#0f141c;--text:#e8edf3;--muted:#9fb0c3;--accent:#6fb3ff;--accent-2:#ffd166;--danger:#ff6b6b;--ok:#2ecc71;
+      --radius:16px;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;background:linear-gradient(180deg,#0b0e12,#0b0e12 40%,#0e141b);color:var(--text);font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,"Helvetica Neue",Arial}
+    header{padding:18px 22px;border-bottom:1px solid #1e2632;background:linear-gradient(180deg,#121722,#0e141b)}
+    header h1{margin:0;font-weight:800;font-size:20px;letter-spacing:.3px}
+    header .sub{color:var(--muted);font-size:13px}
+
+    main{max-width:1100px;margin:22px auto;padding:0 18px}
+    .grid{display:grid;grid-template-columns:1fr 320px 1fr;gap:16px;align-items:stretch}
+
+    .panel{background:var(--panel);border:1px solid #1f2a36;border-radius:var(--radius);overflow:hidden;min-height:420px;display:flex;flex-direction:column}
+    .title{padding:12px 14px;border-bottom:1px solid #1c2531;background:var(--panel-2);font-weight:700}
+
+    .song-card{display:flex;gap:12px;padding:16px;align-items:center;justify-content:center;text-align:center;flex:1}
+    .song{font-size:22px;font-weight:800}
+    .album{font-size:13px;color:var(--muted)}
+
+    .controls{display:flex;flex-direction:column;gap:10px;padding:12px}
+    .btn{border:none;border-radius:12px;padding:12px 14px;font-weight:700;cursor:pointer;background:#17202b;color:var(--text);border:1px solid #233041;transition:.15s transform ease,.15s background ease,.15s border ease}
+    .btn:hover{transform:translateY(-1px);background:#1b2735}
+    .btn:active{transform:translateY(0)}
+    .btn.primary{background:linear-gradient(180deg,#1c69ff,#0f55df);border-color:#1f5ce0}
+    .btn.warning{background:linear-gradient(180deg,#f4a261,#e47600);border-color:#dd7c00}
+    .btn.ghost{background:#131b25;border-color:#233041}
+    .btn.danger{background:linear-gradient(180deg,#ff7b7b,#ef4b4b);border-color:#de4646}
+
+    .stack{display:flex;flex-direction:column;gap:10px}
+
+    .progress{height:10px;background:#111721;border:1px solid #1e2a38;border-radius:999px;overflow:hidden}
+    .progress>span{display:block;height:100%;background:linear-gradient(90deg,var(--accent),var(--accent-2));width:0%}
+
+    .meta{display:flex;gap:14px;align-items:center;justify-content:space-between;padding:10px 12px;color:var(--muted);border-top:1px solid #1b2431;background:#0f141c}
+
+    .footer{margin-top:18px;display:grid;grid-template-columns:1fr 1fr;gap:16px}
+    .list{background:var(--panel);border:1px solid #1f2a36;border-radius:var(--radius);padding:12px}
+
+    ol.rank{margin:8px 0 0 20px;padding:0}
+    ol.rank li{padding:6px 4px;border-bottom:1px dashed #1f2a36}
+
+    details{border:1px solid #1f2a36;border-radius:12px;padding:10px;background:#0f141c}
+    details summary{cursor:pointer;font-weight:700}
+    textarea{width:100%;min-height:120px;background:#0e131a;border:1px solid #233041;border-radius:12px;color:var(--text);padding:10px;font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace}
+    input[type="text"], select{width:100%;background:#0e131a;border:1px solid #233041;border-radius:12px;color:var(--text);padding:10px}
+    small.note{color:var(--muted)}
+
+    .badgelike{display:inline-flex;gap:6px;align-items:center;padding:4px 8px;border:1px solid #233041;border-radius:999px;background:#0f141c;color:var(--muted);font-size:12px}
+    .chip{display:inline-flex;padding:2px 8px;border-radius:999px;background:#132033;border:1px solid #203044;font-size:12px;color:var(--muted);}
+
+    @media (max-width: 900px){
+      .grid{grid-template-columns:1fr}
+      .panel{min-height:auto}
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Bob Dylan Song Sorter</h1>
+    <div class="sub">Pick your favorite between two Dylan tracks until a full ranking emerges. Ties and undo supported. Progress autosaves.</div>
+  </header>
+
+  <main>
+    <div class="grid" id="app" hidden>
+      <!-- LEFT SONG -->
+      <section class="panel" id="leftPanel">
+        <div class="title">Left</div>
+        <div class="song-card">
+          <div>
+            <div class="song" id="leftSong">—</div>
+            <div class="album" id="leftAlbum"></div>
+          </div>
+        </div>
+        <div class="meta">
+          <span class="badgelike">Battle <span id="battleNo">1</span></span>
+          <span class="badgelike"><span id="donePct">0%</span> done</span>
+        </div>
+      </section>
+
+      <!-- CONTROLS -->
+      <section class="panel">
+        <div class="title">Choose</div>
+        <div class="controls">
+          <button class="btn primary" id="btnLeft">⬅️ Left wins</button>
+          <button class="btn primary" id="btnRight">Right wins ➡️</button>
+          <button class="btn ghost" id="btnTie">🤝 Tie</button>
+          <button class="btn warning" id="btnUndo">↩️ Undo</button>
+          <div class="stack">
+            <button class="btn" id="btnSave">💾 Export progress</button>
+            <button class="btn" id="btnLoad">📥 Import progress</button>
+            <input type="file" id="importFile" accept="application/json" hidden />
+          </div>
+          <details>
+            <summary>⚙️ Options</summary>
+            <div style="margin-top:8px;display:grid;gap:8px">
+              <label>
+                <span>Filter by album (optional):</span>
+                <select id="albumFilter"></select>
+              </label>
+              <label>
+                <span>Start with your own custom list (comma/newline separated):</span>
+                <textarea id="customList" placeholder="e.g. Like a Rolling Stone\nVisions of Johanna\nBlind Willie McTell"></textarea>
+                <button class="btn" id="btnUseCustom">Use list</button>
+                <small class="note">Leave empty to use the built‑in starter list. You can paste a full discography later.</small>
+              </label>
+            </div>
+          </details>
+        </div>
+        <div class="meta">
+          <div class="progress" style="flex:1"><span id="bar"></span></div>
+        </div>
+      </section>
+
+      <!-- RIGHT SONG -->
+      <section class="panel" id="rightPanel">
+        <div class="title">Right</div>
+        <div class="song-card">
+          <div>
+            <div class="song" id="rightSong">—</div>
+            <div class="album" id="rightAlbum"></div>
+          </div>
+        </div>
+        <div class="meta">
+          <span class="chip" id="status">Ready</span>
+          <span class="badgelike" id="remaining">0 comparisons left</span>
+        </div>
+      </section>
+    </div>
+
+    <div class="footer">
+      <section class="list">
+        <h3 style="margin:4px 0 8px">Current Ranking</h3>
+        <ol class="rank" id="ranking"></ol>
+      </section>
+      <section class="list">
+        <h3 style="margin:4px 0 8px">How it works</h3>
+        <p>This uses an interactive merge‑sort. You make choices between two tracks; ties are allowed. When all comparisons are resolved, your full ranking appears at left and can be exported as JSON.</p>
+        <p>
+          <strong>Tip:</strong> progress auto‑saves to your browser (localStorage).
+          You can switch albums or paste a custom list at any time (that starts a new session).
+        </p>
+      </section>
+    </div>
+  </main>
+
+  <script>
+  /***********************
+   * Minimal Dylan dataset
+   * — Replace/extend as you like.
+   *   Each item: { title, album }
+   ***********************/
+  const STARTER_SONGS = [
+    {title:'Like a Rolling Stone', album:'Highway 61 Revisited'},
+    {title:'Tangled Up in Blue', album:'Blood on the Tracks'},
+    {title:'Mr. Tambourine Man', album:'Bringing It All Back Home'},
+    {title:'Visions of Johanna', album:'Blonde on Blonde'},
+    {title:'A Hard Rain’s A‑Gonna Fall', album:"The Freewheelin' Bob Dylan"},
+    {title:'Desolation Row', album:'Highway 61 Revisited'},
+    {title:'Just Like a Woman', album:'Blonde on Blonde'},
+    {title:'Hurricane', album:'Desire'},
+    {title:'Simple Twist of Fate', album:'Blood on the Tracks'},
+    {title:'It’s Alright, Ma (I’m Only Bleeding)', album:'Bringing It All Back Home'},
+    {title:'Shelter from the Storm', album:'Blood on the Tracks'},
+    {title:'Subterranean Homesick Blues', album:'Bringing It All Back Home'},
+    {title:'Don’t Think Twice, It’s All Right', album:"The Freewheelin' Bob Dylan"},
+    {title:'Ballad of a Thin Man', album:'Highway 61 Revisited'},
+    {title:'I Shall Be Released', album:'(The Basement Tapes era)'},
+    {title:'Blind Willie McTell', album:'(Infidels outtake / The Bootleg Series)'},
+    {title:'Girl from the North Country', album:"The Freewheelin' Bob Dylan"},
+    {title:'Love Minus Zero/No Limit', album:'Bringing It All Back Home'},
+    {title:'One More Cup of Coffee', album:'Desire'},
+    {title:'Every Grain of Sand', album:'Shot of Love'}
+  ];
+
+  const STORAGE_KEY = 'dylanSorterState_v1';
+
+  /** Utility */
+  const $ = sel => document.querySelector(sel);
+
+  /** Interactive Merge Sort Engine */
+  class InteractiveSorter{
+    constructor(items){
+      this.original = items.map((x,i)=>({...x, id:i}));
+      // Prepare singleton arrays
+      this.queue = this.original.map(x=>[x]);
+      this.history = []; // for undo
+      this.merges = [];  // stack of ongoing merges
+      this.result = [];
+      this.totalComparisons = this._estimateComparisons(this.queue.length);
+      this.doneComparisons = 0;
+      this._prepareNextMerge();
+    }
+
+    _estimateComparisons(n){
+      // ≈ n * log2(n) for merge‑sort; good enough for progress bar
+      return Math.max(1, Math.round(n * Math.log2(Math.max(2,n))));
+    }
+
+    _prepareNextMerge(){
+      while(this.queue.length>1){
+        const left = this.queue.shift();
+        const right = this.queue.shift();
+        this.merges.push({left,right,i:0,j:0,out:[]});
+        if(this._pairReady()) return; // have a pair to compare
+      }
+      if(this.queue.length===1 && this.merges.length===0){
+        this.result = this.queue[0];
+      }
+    }
+
+    _current(){ return this.merges[this.merges.length-1] || null; }
+    _pairReady(){
+      const m = this._current();
+      if(!m) return false;
+      return m.i < m.left.length && m.j < m.right.length;
+    }
+
+    currentPair(){
+      const m = this._current();
+      if(!m) return null;
+      if(this._pairReady()) return [m.left[m.i], m.right[m.j]];
+      // if one side exhausted, flush and continue
+      if(m.i>=m.left.length || m.j>=m.right.length){
+        m.out.push(...m.left.slice(m.i), ...m.right.slice(m.j));
+        this.queue.unshift(m.out); // push merged to front for future merges
+        this.merges.pop();
+        this._prepareNextMerge();
+        return this.currentPair();
+      }
+      return null;
+    }
+
+    choose(side){
+      // side: 'left' | 'right' | 'tie'
+      const m = this._current();
+      if(!m) return;
+      const pair = [m.left[m.i], m.right[m.j]];
+      this.history.push({mIndex:this.merges.length-1, snapshot:JSON.stringify(m), side});
+      if(side==='left'){
+        m.out.push(pair[0]); m.i++; this.doneComparisons++;
+      } else if(side==='right'){
+        m.out.push(pair[1]); m.j++; this.doneComparisons++;
+      } else { // tie → keep relative order, but place both
+        m.out.push(pair[0], pair[1]); m.i++; m.j++; this.doneComparisons++;
+      }
+      // Advance state
+      this.currentPair();
+    }
+
+    undo(){
+      const last = this.history.pop();
+      if(!last) return;
+      // restore merge snapshot
+      const idx = last.mIndex;
+      // Rebuild merges up to idx from JSON snapshot
+      const parsed = JSON.parse(last.snapshot);
+      this.merges[idx] = parsed;
+      // drop any newer merges and queue changes
+      this.queue = this.queue.filter((_,i)=>true); // keep as is
+      this.doneComparisons = Math.max(0,this.doneComparisons-1);
+    }
+
+    isFinished(){ return this.result.length>0; }
+    getProgress(){ return Math.min(1, this.doneComparisons / this.totalComparisons); }
+    getRanking(){ return this.result.map(x=>x); }
+  }
+
+  /** App State */
+  const State = {
+    sorter: null,
+    pool: [],
+    album: 'All',
+  };
+
+  function albumsFrom(list){
+    const s = new Set(list.map(x=>x.album || 'Unknown'));
+    return ['All', ...Array.from(s).sort()];
+  }
+
+  function applyAlbumFilter(base){
+    if(State.album==='All') return base.slice();
+    return base.filter(x=>x.album===State.album);
+  }
+
+  function startNewSession(list){
+    State.pool = list.map(x=>({title:x.title.trim(), album:(x.album||'').trim()})).filter(x=>x.title);
+    if(State.pool.length<2){
+      alert('Need at least 2 songs to compare.');
+      return;
+    }
+    // populate album filter
+    const sel = $('#albumFilter');
+    sel.innerHTML = '';
+    for(const a of albumsFrom(State.pool)){
+      const opt = document.createElement('option'); opt.value=a; opt.textContent=a; sel.appendChild(opt);
+    }
+    State.album = 'All'; sel.value='All';
+
+    const working = applyAlbumFilter(State.pool);
+    State.sorter = new InteractiveSorter(working);
+    saveAutosave();
+    render();
+    $('#app').hidden = false;
+  }
+
+  function nextPair(){
+    return State.sorter?.currentPair() || null;
+  }
+
+  function render(){
+    const pair = nextPair();
+    const s = State.sorter;
+    const progress = s? Math.round(s.getProgress()*100):0;
+    $('#bar').style.width = progress+'%';
+    $('#donePct').textContent = progress+'%';
+
+    if(!pair && s && s.isFinished()){
+      $('#status').textContent = 'Finished';
+      updateRanking(s.getRanking());
+      return;
+    }
+    if(!pair){ return; }
+
+    const [L,R] = pair;
+    $('#leftSong').textContent = L.title; $('#leftAlbum').textContent = L.album || '';
+    $('#rightSong').textContent = R.title; $('#rightAlbum').textContent = R.album || '';
+    $('#status').textContent = 'Choose a winner';
+    $('#remaining').textContent = `${Math.max(0, (s.totalComparisons - s.doneComparisons))} comparisons left`;
+    $('#battleNo').textContent = (s.doneComparisons + 1);
+    updateRanking([]);
+  }
+
+  function updateRanking(list){
+    const ol = $('#ranking');
+    ol.innerHTML = '';
+    (list.length?list:[]).forEach((x,i)=>{
+      const li = document.createElement('li');
+      li.textContent = `${i+1}. ${x.title}${x.album?` — ${x.album}`:''}`;
+      ol.appendChild(li);
+    });
+  }
+
+  function handleChoice(side){
+    State.sorter.choose(side); saveAutosave(); render();
+  }
+
+  // Export/Import
+  function exportProgress(){
+    const payload = {
+      pool: State.pool,
+      album: State.album,
+      sorter: {
+        original: State.sorter?.original ?? [],
+        queue: State.sorter?.queue ?? [],
+        merges: State.sorter?.merges ?? [],
+        history: State.sorter?.history ?? [],
+        result: State.sorter?.result ?? [],
+        totalComparisons: State.sorter?.totalComparisons ?? 0,
+        doneComparisons: State.sorter?.doneComparisons ?? 0,
+      }
+    };
+    const blob = new Blob([JSON.stringify(payload,null,2)], {type:'application/json'});
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'dylan-sorter-progress.json';
+    a.click();
+  }
+
+  function importProgressFromFile(file){
+    const reader = new FileReader();
+    reader.onload = () => {
+      try{
+        const data = JSON.parse(reader.result);
+        restoreFromData(data); saveAutosave(); render(); $('#app').hidden=false;
+      }catch(e){ alert('Invalid file.'); }
+    };
+    reader.readAsText(file);
+  }
+
+  function restoreFromData(data){
+    State.pool = data.pool || [];
+    State.album = data.album || 'All';
+    const sel = $('#albumFilter'); sel.innerHTML='';
+    for(const a of albumsFrom(State.pool)){ const opt=document.createElement('option'); opt.value=a; opt.textContent=a; sel.appendChild(opt); }
+    sel.value = State.album;
+
+    const s = new InteractiveSorter([{title:'tmp',album:''},{title:'tmp2',album:''}]); // dummy
+    // overwrite internal state
+    Object.assign(s, data.sorter);
+    // functions lost in JSON; rebuild by recreating merges as plain objects
+    s._prepareNextMerge = InteractiveSorter.prototype._prepareNextMerge;
+    s._estimateComparisons = InteractiveSorter.prototype._estimateComparisons;
+    s._current = InteractiveSorter.prototype._current;
+    s._pairReady = InteractiveSorter.prototype._pairReady;
+    s.currentPair = InteractiveSorter.prototype.currentPair;
+    s.choose = InteractiveSorter.prototype.choose;
+    s.undo = InteractiveSorter.prototype.undo;
+    s.isFinished = InteractiveSorter.prototype.isFinished;
+    s.getProgress = InteractiveSorter.prototype.getProgress;
+    s.getRanking = InteractiveSorter.prototype.getRanking;
+
+    State.sorter = s;
+  }
+
+  function saveAutosave(){
+    const payload = {
+      pool: State.pool, album: State.album,
+      sorter: {
+        original: State.sorter?.original, queue: State.sorter?.queue,
+        merges: State.sorter?.merges, history: State.sorter?.history,
+        result: State.sorter?.result, totalComparisons: State.sorter?.totalComparisons,
+        doneComparisons: State.sorter?.doneComparisons,
+      }
+    };
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+  }
+  function tryRestore(){
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if(!raw) return false;
+    try{ restoreFromData(JSON.parse(raw)); return true; }catch{ return false; }
+  }
+
+  /** UI wiring */
+  $('#btnLeft').onclick = ()=>handleChoice('left');
+  $('#btnRight').onclick = ()=>handleChoice('right');
+  $('#btnTie').onclick = ()=>handleChoice('tie');
+  $('#btnUndo').onclick = ()=>{ State.sorter.undo(); saveAutosave(); render(); };
+  $('#btnSave').onclick = ()=>exportProgress();
+  $('#btnLoad').onclick = ()=>$('#importFile').click();
+  $('#importFile').addEventListener('change', e=>{
+    const f = e.target.files[0]; if(f) importProgressFromFile(f);
+  });
+  $('#albumFilter').onchange = (e)=>{
+    State.album = e.target.value;
+    const working = applyAlbumFilter(State.pool);
+    State.sorter = new InteractiveSorter(working);
+    saveAutosave(); render();
+  };
+  $('#btnUseCustom').onclick = ()=>{
+    const txt = $('#customList').value.trim();
+    if(!txt){ startNewSession(STARTER_SONGS); return; }
+    const lines = txt.replace(/,/g,'\n').split(/\n+/).map(s=>s.trim()).filter(Boolean);
+    const items = lines.map(t=>({title:t, album:''}));
+    startNewSession(items);
+  };
+
+  // boot
+  window.addEventListener('DOMContentLoaded', ()=>{
+    if(!tryRestore()) startNewSession(STARTER_SONGS);
+  });
+  </script>
+</body>
+</html>
